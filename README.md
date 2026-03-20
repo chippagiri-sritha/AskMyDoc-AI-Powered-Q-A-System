@@ -26,35 +26,57 @@ A full-stack Retrieval-Augmented Generation (RAG) search engine that lets users 
 
 ```mermaid
 flowchart TD
-    classDef default fill:#f9f9f9,stroke:#333,stroke-width:1px;
-    classDef user fill:#e1f5fe,stroke:#03a9f4,stroke-width:2px;
-    classDef frontend fill:#fff9c4,stroke:#fbc02d,stroke-width:2px;
-    classDef backend fill:#e8f5e9,stroke:#4caf50,stroke-width:2px;
-    classDef aiservice fill:#fce4ec,stroke:#e91e63,stroke-width:2px;
-    classDef database fill:#ede7f6,stroke:#673ab7,stroke-width:2px;
+    classDef react fill:#fef08a,stroke:#eab308,stroke-width:2px,color:#000
+    classDef fast fill:#bbf7d0,stroke:#22c55e,stroke-width:2px,color:#000
+    classDef pg fill:#e9d5ff,stroke:#a855f7,stroke-width:2px,color:#000
+    classDef redis fill:#ef4444,stroke:#dc2626,stroke-width:2px,color:#fff
+    classDef white_box fill:#ffffff,stroke:#d1d5db,stroke-width:2px,color:#000
+    classDef cohere fill:#fecaca,stroke:#ef4444,stroke-width:2px,color:#000
+    classDef pink_box fill:#fbcfe8,stroke:#ec4899,stroke-width:2px,color:#000
+    classDef userObj fill:#bfdbfe,stroke:#3b82f6,stroke-width:2px,color:#000
 
-    User([User]):::user -->|Interact| UI[React Frontend]:::frontend
-    UI -->|API Requests| API[FastAPI Backend]:::backend
+    User(("&#128100;<br>User")):::userObj
+    React["React Frontend"]:::react
+    FastAPI["FastAPI Backend"]:::fast
+    PG[("PostgreSQL")]:::pg
+    Redis[("Redis")]:::redis
+    Extractor["&#128196; Text Extractor & Splitter"]:::white_box
+    CohereEmbed["&#128200; Cohere Embed v3"]:::cohere
+    FAISS[("FAISS Index")]:::pg
+    BM25[("&#128240; BM25 Corpus")]:::pg
+    Fusion["&#9878;&#65039; Weighted Score Fusion"]:::white_box
+    CohereRerank["&#127894;&#65039; Cohere Rerank v3"]:::cohere
+    Groq["&#129302; Groq LLM (Llama 3)"]:::pink_box
+
+    User -->|Interact| React
+    React -->|API Requests| FastAPI
+    FastAPI -->|Response| React
     
-    API <-->|Metadata & Chat History| PG[(PostgreSQL)]:::database
-    API <-->|Cache| Redis[(Redis)]:::database
+    FastAPI -->|Upload Document| Extractor
+    FastAPI -->|User Query| BM25
+    FastAPI -->|User Query| FAISS
+    
+    FastAPI -->|Metadata & Chat History| PG
+    FastAPI -->|Cache| Redis
+    
+    Extractor -->|Text Chunks| CohereEmbed
+    Extractor -->|Tokens| BM25
+    CohereEmbed -->|Vectors| FAISS
 
-    subgraph Data Ingestion Workflow
-        API -->|Upload Document| Parser[Text Extractor & Splitter]
-        Parser -->|Text Chunks| Embedder[Cohere Embed v3]:::aiservice
-        Embedder -->|Vectors| FAISS[(FAISS Index)]:::database
-        Parser -->|Tokens| BM25[(BM25 Corpus)]:::database
+    subgraph RAG_Retrieval [RAG Retrieval Stage]
+        FAISS -->|Top Candidate Chunks| Fusion
+        BM25 -->|Tokens| Fusion
     end
+    
+    subgraph RAG_Generation [RAG Generation Stage]
+        Fusion -->|Combined Results| CohereRerank
+        CohereRerank -->|Top Relevant Context| Groq
+    end
+    
+    Groq -->|Grounded Answer| FastAPI
 
-    subgraph RAG Retrieval & Generation Workflow
-        API -->|User Query| FAISS
-        API -->|User Query| BM25
-        FAISS -->|Top Candidate Chunks| Fusion[Weighted Score Fusion]
-        BM25 -->|Top Candidate Chunks| Fusion
-        Fusion -->|Combined Results| Reranker[Cohere Rerank v3]:::aiservice
-        Reranker -->|Top Relevant Context| LLM[Groq LLM Llama 3]:::aiservice
-        LLM -->|Grounded Answer| API
-    end
+    style RAG_Retrieval fill:transparent,stroke:#cbd5e0,stroke-width:2px,stroke-dasharray: 5 5
+    style RAG_Generation fill:transparent,stroke:#cbd5e0,stroke-width:2px,stroke-dasharray: 5 5
 ```
 
 The system follows a hybrid retrieval approach:
