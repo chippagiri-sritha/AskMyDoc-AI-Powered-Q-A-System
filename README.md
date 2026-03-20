@@ -26,57 +26,69 @@ A full-stack Retrieval-Augmented Generation (RAG) search engine that lets users 
 
 ```mermaid
 flowchart TD
-    classDef react fill:#fef08a,stroke:#eab308,stroke-width:2px,color:#000
-    classDef fast fill:#bbf7d0,stroke:#22c55e,stroke-width:2px,color:#000
-    classDef pg fill:#e9d5ff,stroke:#a855f7,stroke-width:2px,color:#000
-    classDef redis fill:#ef4444,stroke:#dc2626,stroke-width:2px,color:#fff
-    classDef white_box fill:#ffffff,stroke:#d1d5db,stroke-width:2px,color:#000
-    classDef cohere fill:#fecaca,stroke:#ef4444,stroke-width:2px,color:#000
-    classDef pink_box fill:#fbcfe8,stroke:#ec4899,stroke-width:2px,color:#000
-    classDef userObj fill:#bfdbfe,stroke:#3b82f6,stroke-width:2px,color:#000
+    %% Global Style Definitions
+    classDef userObj fill:#3b82f6,stroke:#2563eb,stroke-width:2px,color:#fff
+    classDef react fill:#fde047,stroke:#eab308,stroke-width:2px,color:#854d0e
+    classDef fast fill:#4ade80,stroke:#16a34a,stroke-width:2px,color:#064e3b
+    classDef pg fill:#a855f7,stroke:#7e22ce,stroke-width:2px,color:#fff
+    classDef redis fill:#f87171,stroke:#dc2626,stroke-width:2px,color:#fff
+    classDef component fill:#334155,stroke:#475569,stroke-width:2px,color:#f8fafc
+    classDef model fill:#f472b6,stroke:#db2777,stroke-width:2px,color:#fff
 
-    User(("&#128100;<br>User")):::userObj
-    React["React Frontend"]:::react
-    FastAPI["FastAPI Backend"]:::fast
-    PG[("PostgreSQL")]:::pg
-    Redis[("Redis")]:::redis
-    Extractor["&#128196; Text Extractor & Splitter"]:::white_box
-    CohereEmbed["&#128200; Cohere Embed v3"]:::cohere
-    FAISS[("FAISS Index")]:::pg
-    BM25[("&#128240; BM25 Corpus")]:::pg
-    Fusion["&#9878;&#65039; Weighted Score Fusion"]:::white_box
-    CohereRerank["&#127894;&#65039; Cohere Rerank v3"]:::cohere
-    Groq["&#129302; Groq LLM (Llama 3)"]:::pink_box
+    %% Nodes
+    User(("👤<br/>User")):::userObj
+    React(["React Frontend"]):::react
+    FastAPI(["FastAPI Backend"]):::fast
+    
+    subgraph Storage [Data & Session]
+        direction LR
+        PG[("PostgreSQL")]:::pg
+        Redis[("Redis Cache")]:::redis
+    end
 
-    User -->|Interact| React
-    React -->|API Requests| FastAPI
-    FastAPI -->|Response| React
+    subgraph Ingestion [Data Ingestion Workflow]
+        direction TB
+        Extractor["📄 Text Extractor & Splitter"]:::component
+        Embed["📊 Cohere Embed v3"]:::model
+        FAISS[("FAISS Index")]:::pg
+        BM25[("📑 BM25 Corpus")]:::pg
+    end
+
+    subgraph RAG [RAG Retrieval & Generation]
+        direction TB
+        Fusion["⚖️ Weighted Score Fusion"]:::component
+        Rerank["🏅 Cohere Rerank v3"]:::model
+        Groq["🤖 Groq LLM (Llama 3)"]:::model
+    end
+
+    %% Flow Connections
+    User <-->|Interact| React
+    React <-->|API Requests| FastAPI
     
-    FastAPI -->|Upload Document| Extractor
-    FastAPI -->|User Query| BM25
-    FastAPI -->|User Query| FAISS
+    FastAPI <-->|Metadata| PG
+    FastAPI <-->|Cache| Redis
     
-    FastAPI -->|Metadata & Chat History| PG
-    FastAPI -->|Cache| Redis
-    
-    Extractor -->|Text Chunks| CohereEmbed
+    %% Ingestion Flow
+    FastAPI -->|Upload| Extractor
+    Extractor --> Embed -->|Vectors| FAISS
     Extractor -->|Tokens| BM25
-    CohereEmbed -->|Vectors| FAISS
-
-    subgraph RAG_Retrieval [RAG Retrieval Stage]
-        FAISS -->|Top Candidate Chunks| Fusion
-        BM25 -->|Tokens| Fusion
-    end
     
-    subgraph RAG_Generation [RAG Generation Stage]
-        Fusion -->|Combined Results| CohereRerank
-        CohereRerank -->|Top Relevant Context| Groq
-    end
+    %% Retrieval Flow
+    FastAPI -->|Query| FAISS
+    FastAPI -->|Query| BM25
     
+    FAISS -->|Candidates| Fusion
+    BM25 -->|Candidates| Fusion
+    
+    %% Generation Flow
+    Fusion -->|Hybrid Results| Rerank
+    Rerank -->|Top Context| Groq
     Groq -->|Grounded Answer| FastAPI
 
-    style RAG_Retrieval fill:transparent,stroke:#cbd5e0,stroke-width:2px,stroke-dasharray: 5 5
-    style RAG_Generation fill:transparent,stroke:#cbd5e0,stroke-width:2px,stroke-dasharray: 5 5
+    %% Subgraph Styling (Better Colors)
+    style Ingestion fill:#1e293b,stroke:#334155,stroke-width:2px,color:#fff
+    style RAG fill:#1e293b,stroke:#334155,stroke-width:2px,color:#fff
+    style Storage fill:none,stroke:none
 ```
 
 The system follows a hybrid retrieval approach:
