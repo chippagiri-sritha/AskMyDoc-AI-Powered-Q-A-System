@@ -22,14 +22,39 @@ A full-stack Retrieval-Augmented Generation (RAG) search engine that lets users 
 
 ## Architecture Overview
 
-```
-User ---> React Frontend ---> FastAPI Backend ---> PostgreSQL (metadata, users, chat history)
-                                    |
-                                    +--> FAISS (vector similarity search)
-                                    +--> BM25 (keyword search)
-                                    +--> Cohere (embedding + reranking)
-                                    +--> Groq LLM (answer generation)
-                                    +--> Redis (caching layer)
+### RAG Workflow Diagram
+
+```mermaid
+flowchart TD
+    classDef default fill:#f9f9f9,stroke:#333,stroke-width:1px;
+    classDef user fill:#e1f5fe,stroke:#03a9f4,stroke-width:2px;
+    classDef frontend fill:#fff9c4,stroke:#fbc02d,stroke-width:2px;
+    classDef backend fill:#e8f5e9,stroke:#4caf50,stroke-width:2px;
+    classDef aiservice fill:#fce4ec,stroke:#e91e63,stroke-width:2px;
+    classDef database fill:#ede7f6,stroke:#673ab7,stroke-width:2px;
+
+    User([User]):::user -->|Interact| UI[React Frontend]:::frontend
+    UI -->|API Requests| API[FastAPI Backend]:::backend
+    
+    API <-->|Metadata & Chat History| PG[(PostgreSQL)]:::database
+    API <-->|Cache| Redis[(Redis)]:::database
+
+    subgraph Data Ingestion Workflow
+        API -->|Upload Document| Parser[Text Extractor & Splitter]
+        Parser -->|Text Chunks| Embedder[Cohere Embed v3]:::aiservice
+        Embedder -->|Vectors| FAISS[(FAISS Index)]:::database
+        Parser -->|Tokens| BM25[(BM25 Corpus)]:::database
+    end
+
+    subgraph RAG Retrieval & Generation Workflow
+        API -->|User Query| FAISS
+        API -->|User Query| BM25
+        FAISS -->|Top Candidate Chunks| Fusion[Weighted Score Fusion]
+        BM25 -->|Top Candidate Chunks| Fusion
+        Fusion -->|Combined Results| Reranker[Cohere Rerank v3]:::aiservice
+        Reranker -->|Top Relevant Context| LLM[Groq LLM Llama 3]:::aiservice
+        LLM -->|Grounded Answer| API
+    end
 ```
 
 The system follows a hybrid retrieval approach:
